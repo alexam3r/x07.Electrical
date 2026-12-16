@@ -1,0 +1,254 @@
+{
+  "docs/legacy/debm.lua": {
+    "mtime": 1797437214.0508943,
+    "seen": 1797442273.7510371,
+    "ast_hash": "a7040d7ded30a16755e73ae8b115f0d3",
+    "semantic_hash": "a7040d7ded30a16755e73ae8b115f0d3"
+  },
+  "docs/legacy/ide.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.751042,
+    "ast_hash": "b5b9716edbe856ab8e89240652101beb",
+    "semantic_hash": "b5b9716edbe856ab8e89240652101beb"
+  },
+  "docs/legacy/init.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510438,
+    "ast_hash": "145fc46fc9948ca0ab45982ae5e1a715",
+    "semantic_hash": "145fc46fc9948ca0ab45982ae5e1a715"
+  },
+  "docs/legacy/main.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510452,
+    "ast_hash": "92c1dc6841426ccbf954ed6c9281fd74",
+    "semantic_hash": "92c1dc6841426ccbf954ed6c9281fd74"
+  },
+  "docs/legacy/mqttanalise.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.751046,
+    "ast_hash": "9e08394170dfc9df018a8686909c3228",
+    "semantic_hash": "9e08394170dfc9df018a8686909c3228"
+  },
+  "docs/legacy/mqttget.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510467,
+    "ast_hash": "93f92271ce18dcd1576ab2d918365914",
+    "semantic_hash": "93f92271ce18dcd1576ab2d918365914"
+  },
+  "docs/legacy/mqttpub.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510474,
+    "ast_hash": "0c4d1eb70215e3b4488ab5f487821bf3",
+    "semantic_hash": "0c4d1eb70215e3b4488ab5f487821bf3"
+  },
+  "docs/legacy/mqttset.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.751048,
+    "ast_hash": "042ee414373751310f17a54c57118740",
+    "semantic_hash": "042ee414373751310f17a54c57118740"
+  },
+  "docs/legacy/savedata.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510488,
+    "ast_hash": "e948f18d48f0067683a6999cc840663e",
+    "semantic_hash": "e948f18d48f0067683a6999cc840663e"
+  },
+  "docs/legacy/setglobals.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510495,
+    "ast_hash": "121b0ea6653eca195c2cf37717a6b940",
+    "semantic_hash": "121b0ea6653eca195c2cf37717a6b940"
+  },
+  "docs/legacy/test.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.7510502,
+    "ast_hash": "4003932ada60d796472f66c725597b99",
+    "semantic_hash": "4003932ada60d796472f66c725597b99"
+  },
+  "docs/legacy/test2.lua": {
+    "mtime": 1797437214.0509706,
+    "seen": 1797442273.751051,
+    "ast_hash": "13c1e3ff8d00bf902db142026df6b960",
+    "semantic_hash": "13c1e3ff8d00bf902db142026df6b960"
+  },
+  "include/Config.h": {
+    "mtime": 1797441731.4105475,
+    "seen": 1797442273.7510517,
+    "ast_hash": "be186b3871492d9295224648f59b936c",
+    "semantic_hash": "be186b3871492d9295224648f59b936c"
+  },
+  "lib/electrical_core/src/CommandRouter.cpp": {
+    "mtime": 1797441978.9006224,
+    "seen": 1797442273.7510526,
+    "ast_hash": "6a1bee953a4748793b03738722e92f68",
+    "semantic_hash": "6a1bee953a4748793b03738722e92f68"
+  },
+  "lib/electrical_core/src/CommandRouter.h": {
+    "mtime": 1797441978.8906221,
+    "seen": 1797442273.7510533,
+    "ast_hash": "fd848f2022243afe0d40b175b2aac9ef",
+    "semantic_hash": "fd848f2022243afe0d40b175b2aac9ef"
+  },
+  "lib/electrical_core/src/DoorDebouncer.cpp": {
+    "mtime": 1797441880.2716,
+    "seen": 1797442273.7510538,
+    "ast_hash": "7fa35b55e359102ca3f3c4842076b72d",
+    "semantic_hash": "7fa35b55e359102ca3f3c4842076b72d"
+  },
+  "lib/electrical_core/src/DoorDebouncer.h": {
+    "mtime": 1797441880.2645998,
+    "seen": 1797442273.7510545,
+    "ast_hash": "538e4331f18fd0a26afebdbaa3e0a044",
+    "semantic_hash": "538e4331f18fd0a26afebdbaa3e0a044"
+  },
+  "lib/electrical_core/src/MeterStorageCodec.cpp": {
+    "mtime": 1797441920.0984166,
+    "seen": 1797442273.751055,
+    "ast_hash": "a4574b45f6642ee76a28c97687c96a40",
+    "semantic_hash": "a4574b45f6642ee76a28c97687c96a40"
+  },
+  "lib/electrical_core/src/MeterStorageCodec.h": {
+    "mtime": 1797441920.0924165,
+    "seen": 1797442273.751056,
+    "ast_hash": "1b556f6f51751f7e767c9e40f2b93af1",
+    "semantic_hash": "1b556f6f51751f7e767c9e40f2b93af1"
+  },
+  "lib/electrical_core/src/PulseMeter.cpp": {
+    "mtime": 1797441833.9996512,
+    "seen": 1797442273.7510564,
+    "ast_hash": "5b16fdc5a0ed43a3c1432c4feecb9939",
+    "semantic_hash": "5b16fdc5a0ed43a3c1432c4feecb9939"
+  },
+  "lib/electrical_core/src/PulseMeter.h": {
+    "mtime": 1797441833.991651,
+    "seen": 1797442273.7510571,
+    "ast_hash": "88827e57a9938dffb3d5e0e0a4d9a1f9",
+    "semantic_hash": "88827e57a9938dffb3d5e0e0a4d9a1f9"
+  },
+  "lib/electrical_core/src/StatusFormatter.cpp": {
+    "mtime": 1797441978.9206228,
+    "seen": 1797442273.7510579,
+    "ast_hash": "9fc9106245d4c4689e1c01877b5cf8f1",
+    "semantic_hash": "9fc9106245d4c4689e1c01877b5cf8f1"
+  },
+  "lib/electrical_core/src/StatusFormatter.h": {
+    "mtime": 1797441978.9106226,
+    "seen": 1797442273.7510586,
+    "ast_hash": "e6525ef6b646bdce8ebbc7bf2a827f67",
+    "semantic_hash": "e6525ef6b646bdce8ebbc7bf2a827f67"
+  },
+  "lib/electrical_core/src/StatusLedController.cpp": {
+    "mtime": 1797441880.2826002,
+    "seen": 1797442273.7510595,
+    "ast_hash": "ef594588bcc2755d1566d5c2ad2f74ff",
+    "semantic_hash": "ef594588bcc2755d1566d5c2ad2f74ff"
+  },
+  "lib/electrical_core/src/StatusLedController.h": {
+    "mtime": 1797441880.2776,
+    "seen": 1797442273.7510602,
+    "ast_hash": "70d03e1764f79891969e176a376380f7",
+    "semantic_hash": "70d03e1764f79891969e176a376380f7"
+  },
+  "lib/electrical_core/src/UptimeCounter.cpp": {
+    "mtime": 1797441782.884603,
+    "seen": 1797442273.7510607,
+    "ast_hash": "5e6b6fdb87bd6d4469b1179e7b044250",
+    "semantic_hash": "5e6b6fdb87bd6d4469b1179e7b044250"
+  },
+  "lib/electrical_core/src/UptimeCounter.h": {
+    "mtime": 1797441782.8786027,
+    "seen": 1797442273.7510614,
+    "ast_hash": "287805a0358f9c0a271e4f68be254c8d",
+    "semantic_hash": "287805a0358f9c0a271e4f68be254c8d"
+  },
+  "src/MqttService.cpp": {
+    "mtime": 1797442037.5118241,
+    "seen": 1797442273.7510622,
+    "ast_hash": "e7a3f85c6322cde5694437fa3dffd696",
+    "semantic_hash": "e7a3f85c6322cde5694437fa3dffd696"
+  },
+  "src/MqttService.h": {
+    "mtime": 1797442037.501824,
+    "seen": 1797442273.751063,
+    "ast_hash": "1300a814fd3222bca97cf4a20b797cb3",
+    "semantic_hash": "1300a814fd3222bca97cf4a20b797cb3"
+  },
+  "src/OtaService.cpp": {
+    "mtime": 1797442037.5318925,
+    "seen": 1797442273.7510638,
+    "ast_hash": "e3c3ee50b815952d5ccfbff762984fca",
+    "semantic_hash": "e3c3ee50b815952d5ccfbff762984fca"
+  },
+  "src/OtaService.h": {
+    "mtime": 1797442037.5198243,
+    "seen": 1797442273.7510645,
+    "ast_hash": "13db99c3e52967c7eab035b131f5beb7",
+    "semantic_hash": "13db99c3e52967c7eab035b131f5beb7"
+  },
+  "src/StorageService.cpp": {
+    "mtime": 1797442037.4758234,
+    "seen": 1797442273.751065,
+    "ast_hash": "08430edbeefcd59af701c9d6aafe670e",
+    "semantic_hash": "08430edbeefcd59af701c9d6aafe670e"
+  },
+  "src/StorageService.h": {
+    "mtime": 1797442037.4648232,
+    "seen": 1797442273.751066,
+    "ast_hash": "341c11c84fae4ce3f80ef6ed9c8e1248",
+    "semantic_hash": "341c11c84fae4ce3f80ef6ed9c8e1248"
+  },
+  "src/WifiService.cpp": {
+    "mtime": 1797442037.4947011,
+    "seen": 1797442273.7510664,
+    "ast_hash": "3b225ba6d728b98efef2eb0ea4503cbc",
+    "semantic_hash": "3b225ba6d728b98efef2eb0ea4503cbc"
+  },
+  "src/WifiService.h": {
+    "mtime": 1797442037.4868238,
+    "seen": 1797442273.7510672,
+    "ast_hash": "9d2aae282116455b4e41c068364c9cd1",
+    "semantic_hash": "9d2aae282116455b4e41c068364c9cd1"
+  },
+  "src/main.cpp": {
+    "mtime": 1797442065.5874374,
+    "seen": 1797442273.7510679,
+    "ast_hash": "864c6ca9178528903fc16e00c110a1cc",
+    "semantic_hash": "864c6ca9178528903fc16e00c110a1cc"
+  },
+  "test/test_electrical_core/test_main.cpp": {
+    "mtime": 1797441948.5740006,
+    "seen": 1797442273.7510684,
+    "ast_hash": "542431fffada95e77d8c7a32327c0f3d",
+    "semantic_hash": "542431fffada95e77d8c7a32327c0f3d"
+  },
+  "AGENTS.md": {
+    "mtime": 1797442128.205684,
+    "seen": 1797442273.751069,
+    "ast_hash": "a74f62b5e2bacd3c080a41adb95f803e",
+    "semantic_hash": "a74f62b5e2bacd3c080a41adb95f803e"
+  },
+  "README.md": {
+    "mtime": 1797442128.2156842,
+    "seen": 1797442273.75107,
+    "ast_hash": "b2648567d85940a8d73440c8432dd063",
+    "semantic_hash": "b2648567d85940a8d73440c8432dd063"
+  },
+  "docs/handoff-lua-to-cpp-firmware-template-2026-12-16.md": {
+    "mtime": 1797438646.0,
+    "seen": 1797442273.7510705,
+    "ast_hash": "57f8331dd2e2d9c78d00c49e3697c704",
+    "semantic_hash": "57f8331dd2e2d9c78d00c49e3697c704"
+  },
+  "docs/superpowers/plans/2026-12-16-electrical-firmware.md": {
+    "mtime": 1797441492.7946546,
+    "seen": 1797442273.7510712,
+    "ast_hash": "7df77bf1757ef5cb54ffe808f789b8ff",
+    "semantic_hash": "7df77bf1757ef5cb54ffe808f789b8ff"
+  },
+  "docs/superpowers/specs/2026-12-16-electrical-firmware-design.md": {
+    "mtime": 1797441372.524234,
+    "seen": 1797442273.751072,
+    "ast_hash": "c8a8f3144d55c0696dd7472ffe2ca71c",
+    "semantic_hash": "c8a8f3144d55c0696dd7472ffe2ca71c"
+  }
+}

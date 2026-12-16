@@ -2,5 +2,7 @@
 .vscode/
 .superpowers/
 include/Secrets.h
+graphify-out/cache/
+graphify-out/.graphify_*
 *.pyc
 __pycache__/
