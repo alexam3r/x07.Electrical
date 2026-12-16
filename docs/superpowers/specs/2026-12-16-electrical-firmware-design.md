@@ -64,8 +64,9 @@
 | `flat7` (счётчик кв. 7) | **`D7`** | **`GPIO13`** | `INPUT` | `RISING` (прерывание `IRAM_ATTR`) | На PCB разъём подписан `Flat8`, цепь `Red7` → `D2 (1A/1Y)` → `D7`. Привязка сохранена как в рабочей Lua (`pinFlat7 = 7`). |
 | `flat8` (счётчик кв. 8) | **`D6`** | **`GPIO12`** | `INPUT` | `RISING` (прерывание `IRAM_ATTR`) | На PCB разъём подписан `Flat7`, цепь `Red8` → `D2 (2A/2Y)` → `D6`. Привязка сохранена как в рабочей Lua (`pinFlat8 = 6`). |
 | `door` (датчик Холла) | **`D1`** | **`GPIO5`** | `INPUT` | `LOW` = `"CLOSE"`, `HIGH` = `"OPEN"` | На PCB разъём `Hall` (PLS-3) с внешней подтяжкой `R3 = 10 kΩ` к `+5V`. Без RC-фильтра → программный антидребезг `50 мс`. |
+| `status_led` (встроенный LED) | **`D4`** | **`GPIO2`** (`LED_BUILTIN`) | `OUTPUT` | Active-LOW (`LOW` = ON, `HIGH` = OFF) | На PCB не разведён (`NO_NET`). В `setup()` сразу `HIGH` (OFF). Короткая вспышка `30 мс` при импульсе счётчика; редкое мигание (`100 мс` ON / `900 мс` OFF) при отсутствии Wi-Fi/MQTT; погашен в норме. |
 
-> **Ограничение безопасности железа:** на плате `D2` и `R1..R3` запитаны от `+5V`. Все три пина (`GPIO13`, `GPIO12`, `GPIO5`) должны оставаться строго в режиме `INPUT` (без `INPUT_PULLUP` и никогда не переводиться в `OUTPUT`).
+> **Ограничение безопасности железа:** на плате `D2` и `R1..R3` запитаны от `+5V`. Все три входных пина (`GPIO13`, `GPIO12`, `GPIO5`) должны оставаться строго в режиме `INPUT` (без `INPUT_PULLUP` и никогда не переводиться в `OUTPUT`). Встроенный светодиод `GPIO2` (boot-strapping HIGH) безопасно используется только после старта в `OUTPUT` с исходным `HIGH`.
 
 ---
 
@@ -98,16 +99,17 @@
 Используется 64-битное монотонное время `uint64_t nowMs` из `UptimeCounter::totalMs()` (устойчиво к rollover `millis()` и `micros()`):
 - Первый импульс после старта (или после `energy/set`) фиксирует опорную метку `windowStartTickMs_ = nowMs`, `lastTickMs_ = nowMs`, `hasAnchor_ = true`, `windowTicks_ = 0` — **мощность по нему не вычисляется** (исключается ложный выброс от времени загрузки).
 - Каждый последующий пакет импульсов (`count > 0`) увеличивает `totalTicks_ += count`, `windowTicks_ += count`, `lastTickMs_ = nowMs`.
-- Пересчёт и публикация канала происходят по гибридному правилу:
+- Пересчёт и публикация канала происходят по гибридному правилу с **плавным затуханием верхней оценки мощности**:
   1. **Есть новые импульсы (`windowTicks_ > 0`) и прошло `>= 10 с` (`MIN_CHANNEL_PUBLISH_MS = 10000`) с прошлой публикации канала:**
      - `dtMs = lastTickMs_ - windowStartTickMs_` (гарантированно `> 0`, при `dtMs == 0` шаг пропускается до следующего тика).
      - `powerW = static_cast<uint32_t>((windowTicks_ * 1125000ULL + dtMs / 2ULL) / dtMs)`.
      - Опорная точка сдвигается: `windowStartTickMs_ = lastTickMs_`, `windowTicks_ = 0`, `lastPublishMs_ = nowMs`.
      - Флаг `publishReady = true`.
-  2. **За `60 с` (`MAX_CHANNEL_PUBLISH_MS = 60000`) не было ни одного нового импульса (`windowTicks_ == 0`):**
-     - `powerW = 0` (нет деления на ноль / `NaN`, нагрузка обнуляется корректно).
-     - `lastPublishMs_ = nowMs`.
-     - Флаг `publishReady = true` (если `powerW` изменился на `0` или по плановому обновлению раз в 60 с).
+  2. **Нет новых импульсов (`windowTicks_ == 0`) и прошло `>= 10 с` с прошлой публикации канала:**
+     - Если `hasAnchor_` и прошло `elapsedSinceLastTick = nowMs - lastTickMs_`:
+       - При `elapsedSinceLastTick >= 120000` (`ZERO_POWER_TIMEOUT_MS = 120 с`, что соответствует `< 9.4 Вт`): `powerW` сбрасывается в `0` (если был `> 0`, выставляется `publishReady = true` и обновляется `lastPublishMs_ = nowMs`).
+       - Иначе вычисляется физический верхний предел мощности `upperBoundW = static_cast<uint32_t>(1125000ULL / elapsedSinceLastTick)`. Если `powerW > upperBoundW`, то `powerW = upperBoundW`, выставляется `publishReady = true` и обновляется `lastPublishMs_ = nowMs` (при выключении нагрузки `2000 Вт` график уже через `10 с` опускается до `~112 Вт`, через `20 с` до `~56 Вт` и т.д., не «зависая» на минутной полке; при этом слабая ночная нагрузка `10–18 Вт` не обнуляется каждую минуту).
+     - Если прошло `>= 60 с` (`MAX_CHANNEL_PUBLISH_MS = 60000`) с прошлой публикации канала — выставляется `publishReady = true` для планового обновления (`lastPublishMs_ = nowMs`), при этом `powerW` уже отражает актуальную верхнюю оценку (или `0` после `120 с`).
 - При выполнении `setEnergyMilliKwh()`:
   - Обновляется `totalTicks_`, окно мощности сбрасывается (`hasAnchor_ = false`, `windowTicks_ = 0`, `powerW_ = 0`), выставляется флаг немедленной публикации канала и немедленного сохранения в LittleFS.
 
@@ -166,9 +168,10 @@
 ```
 Буфер `PubSubClient` устанавливается в `512` байт (`setBufferSize(512)`), локальный буфер JSON — `384` байта с проверкой обрезки `snprintf`.
 
-### Правила разбора `flat7/energy/set` и `flat8/energy/set`
-- Разбор строго по `length` (без `String` и без опоры на NUL-терминатор).
-- Допускаются неотрицательные десятичные числа формата `D+` или `D+.D+` (пробелы по краям не требуются; ведущий `+` не нужен; отрицательные значения, пустая строка, нецифровые символы, лишние точки, значения `> 999999999.999` кВт·ч отклоняются как `Invalid`).
+### Правила разбора команд и защита от залипшего `retain = true`
+- Разбор `flat7/energy/set`, `flat8/energy/set` и `sys/restart/set` выполняется строго по `length` (без `String` и без опоры на NUL-терминатор). Пустой payload (`length == 0`) всегда игнорируется (`None`).
+- **Очистка случайно залипшего `retain = true` на брокере:** сразу после приёма валидной команды по `flat7/energy/set`, `flat8/energy/set` или `sys/restart/set` контроллер сам публикует пустой payload `""` с `retain = true` в этот же командный топик, удаляя возможное retained-сообщение на брокере (полученное эхо с `length == 0` безопасно игнорируется).
+- Для `flat7/energy/set` и `flat8/energy/set` допускаются неотрицательные десятичные числа формата `D+` или `D+.D+` (отрицательные значения, пустая строка, нецифровые символы, лишние точки, значения `> 999999999.999` кВт·ч отклоняются как `Invalid`).
 - Дробная часть с точностью до `3` знаков (если передано `1` или `2` знака, дополняются нулями справа: `"33737.9"` → `33737900` мкВт·ч; если `> 3` знаков — округляется по 4-му знаку).
 
 ---
@@ -196,17 +199,18 @@ x07.Electrical/
 │           ├── DoorDebouncer.{h,cpp}
 │           ├── MeterStorageCodec.{h,cpp}
 │           ├── CommandRouter.{h,cpp}
-│           └── StatusFormatter.{h,cpp}
+│           ├── StatusFormatter.{h,cpp}
+│           └── StatusLedController.{h,cpp}
 ├── src/
 │   ├── main.cpp                     # Инициализация, ISR, склейка модулей, неблокирующий loop()
 │   ├── StorageService.{h,cpp}       # LittleFS + атомарное чтение/запись через MeterStorageCodec
 │   ├── WifiService.{h,cpp}          # Wi-Fi STA, авто-реконнект, formatIp() без String
 │   ├── MqttService.{h,cpp}          # PubSubClient, LWT, backoff 2..30 с, публикации и подписки
-│   └── OtaService.{h,cpp}           # ArduinoOTA + detachInterrupt + сохранение + availability
+│   └── OtaService.{h,cpp}           # ArduinoOTA + detachInterrupt + сохранение + availability + LED OFF
 ├── test/
 │   └── test_electrical_core/
-│       └── test_main.cpp            # Unit-тесты всех 6 модулей ядра на Unity
-├── platformio.ini                   # Окружения: d1_mini, d1_mini_ota, native
+│       └── test_main.cpp            # Unit-тесты всех 7 модулей ядра на Unity
+├── platformio.ini                   # Окружения: d1_mini (littlefs), d1_mini_ota, native
 ├── .gitignore
 ├── AGENTS.md
 └── README.md
@@ -214,16 +218,19 @@ x07.Electrical/
 
 ### Поведение при старте, OTA и рестарте
 1. **`setup()`:**
-   - Настройка `Serial` (`115200`), настройка `GPIO13`, `GPIO12`, `GPIO5` строго как `INPUT`.
+   - Настройка `Serial` (`115200`), перевод `LED_BUILTIN` (`GPIO2`) в `OUTPUT` + `HIGH` (OFF), настройка `GPIO13`, `GPIO12`, `GPIO5` строго как `INPUT`.
    - Инициализация `UptimeCounter`, чтение начального состояния `door` → `DoorDebouncer::reset(...)` (без ложного события).
-   - Монтирование `LittleFS`, загрузка сохранённых `flat7Ticks` / `flat8Ticks` в оба `PulseMeter`.
+   - Монтирование `LittleFS` (`board_build.filesystem = littlefs`), загрузка сохранённых `flat7Ticks` / `flat8Ticks` в оба `PulseMeter`.
    - Подключение прерываний `RISING` на `GPIO13` и `GPIO12`.
    - Запуск `WifiService`, `OtaService`, `MqttService`.
 2. **`OtaService::onStart()`:**
-   - Отключает прерывания счётчиков (`detachInterrupt`), забирает накопленные `pendingPulses`, немедленно сохраняет счётчики в `LittleFS`, публикует `availability = offline`.
+   - Отключает прерывания счётчиков (`detachInterrupt`), гасит `LED_BUILTIN` (`HIGH`), забирает накопленные `pendingPulses`, немедленно сохраняет счётчики в `LittleFS`, публикует `availability = offline`.
    - В `OtaService::onError()` — возвращает прерывания, публикует `availability = online` и актуальные состояния.
 3. **`sys/restart/set`:**
-   - Забирает `pendingPulses`, немедленно сохраняет счётчики в `LittleFS`, публикует `availability = offline`, взводит таймер `200 мс` → `ESP.restart()` в неблокирующем `loop()`.
+   - Очищает retained-команду в `sys/restart/set`, забирает `pendingPulses`, немедленно сохраняет счётчики в `LittleFS`, публикует `availability = offline`, взводит таймер `200 мс` → `ESP.restart()` в неблокирующем `loop()`.
+4. **Неблокирующая индикация `LED_BUILTIN` (`GPIO2`, active-LOW, `StatusLedController`):**
+   - При получении нового импульса любого счётчика в `loop()` включается короткая вспышка `30 мс`.
+   - Пока нет подключения к Wi-Fi или MQTT — редкое мигание (`100 мс` ON / `900 мс` OFF); при наличии связи и отсутствии импульсов светодиод погашен.
 
 ---
 
@@ -231,5 +238,5 @@ x07.Electrical/
 
 - Точный формат отладочных логов `Serial.printf` (при условии отсутствия `String` и блокировок).
 - Внутренняя реализация таблицы/цикла IEEE 802.3 CRC32 в `MeterStorageCodec`.
-- Детали разбиения unit-тестов внутри `test/test_electrical_core/test_main.cpp` (обязательно покрыть все 6 модулей ядра, граничные случаи rollover, 0 импульсов, первый импульс, обрезку буферов, битый CRC, валидный/невалидный парсинг `energy/set` и `restart/set`).
+- Детали разбиения unit-тестов внутри `test/test_electrical_core/test_main.cpp` (обязательно покрыть все 7 модулей ядра, граничные случаи rollover, плавное затухание и обнуление мощности за 120 с, первый импульс, обрезку буферов, битый CRC, валидный/невалидный парсинг `energy/set` и `restart/set`, вспышки/мигание `StatusLedController`).
 - Конфигурация `graphify` для построения и обновления графа проекта после каждой логической итерации.
