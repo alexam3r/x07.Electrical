@@ -2,8 +2,12 @@
 
 #include "UptimeCounter.h"
 #include "PulseMeter.h"
+#include "DoorDebouncer.h"
+#include "StatusLedController.h"
 
+using electrical::DoorDebouncer;
 using electrical::PulseMeter;
+using electrical::StatusLedController;
 using electrical::UptimeCounter;
 
 void setUp(void) {}
@@ -113,6 +117,42 @@ void test_pulse_meter_dial_sync_and_same_ms_guard(void) {
     TEST_ASSERT_EQUAL_UINT64(107961283ULL, m.totalTicks());
 }
 
+void test_door_debouncer_filters_glitches_and_reports_open_close(void) {
+    DoorDebouncer d(50U);
+    d.reset(false, 1000ULL);
+    TEST_ASSERT_FALSE(d.isOpen());
+    TEST_ASSERT_EQUAL_STRING("CLOSE", d.stateText());
+    // Glitch < 50 ms ignored
+    TEST_ASSERT_FALSE(d.update(true, 1010ULL));
+    TEST_ASSERT_FALSE(d.update(true, 1059ULL));
+    TEST_ASSERT_FALSE(d.update(false, 1059ULL));
+    TEST_ASSERT_FALSE(d.isOpen());
+    // Stable >= 50 ms transitions once
+    TEST_ASSERT_FALSE(d.update(true, 1100ULL));
+    TEST_ASSERT_TRUE(d.update(true, 1150ULL));
+    TEST_ASSERT_TRUE(d.isOpen());
+    TEST_ASSERT_EQUAL_STRING("OPEN", d.stateText());
+    TEST_ASSERT_FALSE(d.update(true, 1200ULL));
+}
+
+void test_status_led_pulse_flash_and_offline_blink(void) {
+    StatusLedController led(30U, 100U, 1000U);
+    TEST_ASSERT_FALSE(led.update(true, 0ULL));
+    // Pulse flash 30 ms while online
+    led.triggerPulse(100ULL);
+    TEST_ASSERT_TRUE(led.update(true, 100ULL));
+    TEST_ASSERT_TRUE(led.update(true, 129ULL));
+    TEST_ASSERT_FALSE(led.update(true, 130ULL));
+    // Offline blink: 100 ms ON / 900 ms OFF
+    TEST_ASSERT_TRUE(led.update(false, 1000ULL));
+    TEST_ASSERT_TRUE(led.update(false, 1099ULL));
+    TEST_ASSERT_FALSE(led.update(false, 1100ULL));
+    TEST_ASSERT_FALSE(led.update(false, 1999ULL));
+    TEST_ASSERT_TRUE(led.update(false, 2000ULL));
+    // Back online immediately turns OFF
+    TEST_ASSERT_FALSE(led.update(true, 2010ULL));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_uptime_initial_and_accumulation);
@@ -122,5 +162,7 @@ int main(void) {
     RUN_TEST(test_pulse_meter_smooth_upper_bound_decay_and_zero_timeout);
     RUN_TEST(test_pulse_meter_low_night_load_no_60s_sawtooth);
     RUN_TEST(test_pulse_meter_dial_sync_and_same_ms_guard);
+    RUN_TEST(test_door_debouncer_filters_glitches_and_reports_open_close);
+    RUN_TEST(test_status_led_pulse_flash_and_offline_blink);
     return UNITY_END();
 }
