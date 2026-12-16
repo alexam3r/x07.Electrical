@@ -41,7 +41,7 @@ void PulseMeter::onPulses(uint32_t count, uint64_t nowMs) {
         hasAnchor_         = true;
         windowStartTickMs_ = nowMs;
         lastTickMs_        = nowMs;
-        windowTicks_       = count - 1U;
+        windowTicks_       = 0U;
     } else {
         windowTicks_ += count;
         lastTickMs_ = nowMs;

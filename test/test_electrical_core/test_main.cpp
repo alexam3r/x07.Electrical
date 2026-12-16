@@ -130,6 +130,20 @@ void test_pulse_meter_dial_sync_and_same_ms_guard(void) {
     TEST_ASSERT_EQUAL_UINT64(107961283ULL, m.totalTicks());
 }
 
+void test_pulse_meter_first_multi_pulse_drain_no_spike(void) {
+    PulseMeter m;
+    m.initTicks(0ULL, 0ULL);
+    // Simulate 5 pulses accumulated during initial MQTT connect block, drained together at t=2000
+    m.onPulses(5U, 2000ULL);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, m.totalTicks());
+    TEST_ASSERT_EQUAL_UINT32(0U, m.powerWatts());
+    // Next real pulse 10 s later (1 tick in 10000 ms => 113 W, NOT 5 ticks => 563 W!)
+    m.onPulses(1U, 12000ULL);
+    TEST_ASSERT_TRUE(m.update(12000ULL));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, m.totalTicks());
+    TEST_ASSERT_EQUAL_UINT32(113U, m.powerWatts());
+}
+
 void test_door_debouncer_filters_glitches_and_reports_open_close(void) {
     DoorDebouncer d(50U);
     d.reset(false, 1000ULL);
@@ -314,6 +328,7 @@ int main(void) {
     RUN_TEST(test_pulse_meter_smooth_upper_bound_decay_and_zero_timeout);
     RUN_TEST(test_pulse_meter_low_night_load_no_60s_sawtooth);
     RUN_TEST(test_pulse_meter_dial_sync_and_same_ms_guard);
+    RUN_TEST(test_pulse_meter_first_multi_pulse_drain_no_spike);
     RUN_TEST(test_door_debouncer_filters_glitches_and_reports_open_close);
     RUN_TEST(test_status_led_pulse_flash_and_offline_blink);
     RUN_TEST(test_storage_codec_roundtrip_and_wire_layout);

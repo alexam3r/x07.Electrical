@@ -81,6 +81,21 @@ void MqttService::staticCallback(char* topic, uint8_t* payload, unsigned int len
     }
 }
 
+const char* MqttService::commandTopicForAction(electrical::CommandAction action) const {
+    switch (action) {
+        case electrical::CommandAction::SetFlat7Energy:
+            return topicFlat7EnergySet_;
+        case electrical::CommandAction::SetFlat8Energy:
+            return topicFlat8EnergySet_;
+        case electrical::CommandAction::Restart:
+            return topicSysRestartSet_;
+        case electrical::CommandAction::None:
+        case electrical::CommandAction::Invalid:
+            break;
+    }
+    return nullptr;
+}
+
 void MqttService::handleMessage(char* topic, uint8_t* payload, unsigned int length) {
     const electrical::CommandResult res = router_.route(topic, payload, static_cast<size_t>(length));
     if (res.action == electrical::CommandAction::None) {
@@ -92,8 +107,9 @@ void MqttService::handleMessage(char* topic, uint8_t* payload, unsigned int leng
         return;
     }
 
-    // Clear any accidentally retained command message on the broker.
-    clearRetainedTopic(topic);
+    // Clear any accidentally retained command message on the broker using our
+    // own static topic buffer (never alias PubSubClient's internal rx buffer!).
+    clearRetainedTopic(commandTopicForAction(res.action));
 
     if (onCommand_ != nullptr) {
         onCommand_(res);
@@ -113,7 +129,7 @@ void MqttService::publishTopic(const char* topic, const char* payload, bool reta
     client_.publish(topic, payload, retained);
 }
 
-void MqttService::attemptConnect(uint32_t nowMs) {
+void MqttService::attemptConnect(uint64_t nowMs) {
     Serial.printf("[MQTT] Connecting to %s:%u as %s...\n",
                   secrets::MQTT_HOST,
                   static_cast<unsigned>(secrets::MQTT_PORT),
@@ -128,7 +144,9 @@ void MqttService::attemptConnect(uint32_t nowMs) {
                                     "offline");
     if (ok) {
         Serial.println(F("[MQTT] Connected"));
-        backoffMs_ = config::MQTT_BACKOFF_MIN_MS;
+        wasMqttConnected_ = true;
+        backoffMs_        = config::MQTT_BACKOFF_MIN_MS;
+        nextAttemptMs_    = nowMs;
         publishAvailability(true);
         client_.subscribe(topicFlat7EnergySet_);
         client_.subscribe(topicFlat8EnergySet_);
@@ -150,24 +168,33 @@ void MqttService::attemptConnect(uint32_t nowMs) {
     }
 }
 
-void MqttService::loop(bool wifiConnected, uint32_t nowMs) {
+void MqttService::loop(bool wifiConnected, uint64_t nowMs) {
     if (!wifiConnected) {
         wasWifiConnected_ = false;
+        wasMqttConnected_ = false;
         return;
     }
 
     if (!wasWifiConnected_) {
         wasWifiConnected_ = true;
+        wasMqttConnected_ = false;
         backoffMs_        = config::MQTT_BACKOFF_MIN_MS;
         nextAttemptMs_    = nowMs;
     }
 
     if (client_.connected()) {
+        wasMqttConnected_ = true;
         client_.loop();
         return;
     }
 
-    if (static_cast<int32_t>(nowMs - nextAttemptMs_) >= 0) {
+    if (wasMqttConnected_) {
+        wasMqttConnected_ = false;
+        backoffMs_        = config::MQTT_BACKOFF_MIN_MS;
+        nextAttemptMs_    = nowMs;
+    }
+
+    if (nowMs >= nextAttemptMs_) {
         attemptConnect(nowMs);
     }
 }

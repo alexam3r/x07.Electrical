@@ -15,7 +15,7 @@ public:
     MqttService();
 
     void begin(ConnectedCallback onConnected, CommandCallback onCommand);
-    void loop(bool wifiConnected, uint32_t nowMs);
+    void loop(bool wifiConnected, uint64_t nowMs);
     bool isConnected();
 
     void publishMeter(uint8_t flatNum, uint64_t ticks, uint64_t milliKwh, uint32_t powerW);
@@ -25,8 +25,9 @@ public:
 
 private:
     void buildTopics();
-    void attemptConnect(uint32_t nowMs);
+    void attemptConnect(uint64_t nowMs);
     void handleMessage(char* topic, uint8_t* payload, unsigned int length);
+    const char* commandTopicForAction(electrical::CommandAction action) const;
     void clearRetainedTopic(const char* topic);
     void publishTopic(const char* topic, const char* payload, bool retained);
 
@@ -42,7 +43,8 @@ private:
     CommandCallback   onCommand_   = nullptr;
 
     bool     wasWifiConnected_ = false;
-    uint32_t nextAttemptMs_    = 0U;
+    bool     wasMqttConnected_ = false;
+    uint64_t nextAttemptMs_    = 0ULL;
     uint32_t backoffMs_        = 2000U;
 
     char clientId_[32];

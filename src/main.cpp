@@ -291,10 +291,11 @@ void loop() {
 
     const bool wifiOk = gWifi.isConnected();
     gOta.loop(wifiOk);
-    gMqtt.loop(wifiOk, rawMs);
+    gMqtt.loop(wifiOk, nowMs);
 
     if (gRestartPending) {
         if ((nowMs - gRestartRequestedMs) >= config::RESTART_DELAY_MS) {
+            saveMetersIfDirty(nowMs);
             ESP.restart();
         }
         return;
