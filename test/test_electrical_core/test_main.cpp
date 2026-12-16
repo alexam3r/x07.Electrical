@@ -1,11 +1,15 @@
+#include <cstring>
 #include <unity.h>
 
 #include "UptimeCounter.h"
 #include "PulseMeter.h"
 #include "DoorDebouncer.h"
 #include "StatusLedController.h"
+#include "MeterStorageCodec.h"
 
 using electrical::DoorDebouncer;
+using electrical::MeterPersistData;
+using electrical::MeterStorageCodec;
 using electrical::PulseMeter;
 using electrical::StatusLedController;
 using electrical::UptimeCounter;
@@ -153,6 +157,57 @@ void test_status_led_pulse_flash_and_offline_blink(void) {
     TEST_ASSERT_FALSE(led.update(true, 2010ULL));
 }
 
+void test_storage_codec_roundtrip_and_wire_layout(void) {
+    MeterPersistData in{107961280ULL, 0x0000000512345678ULL, 42U};
+    uint8_t buf[MeterStorageCodec::RECORD_SIZE];
+    MeterStorageCodec::encode(in, buf);
+    // Magic 0x454C4331 little-endian
+    TEST_ASSERT_EQUAL_HEX8(0x31, buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x43, buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x4C, buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x45, buf[3]);
+
+    MeterPersistData out{};
+    TEST_ASSERT_TRUE(MeterStorageCodec::decode(buf, sizeof(buf), out));
+    TEST_ASSERT_EQUAL_UINT64(in.flat7Ticks, out.flat7Ticks);
+    TEST_ASSERT_EQUAL_UINT64(in.flat8Ticks, out.flat8Ticks);
+    TEST_ASSERT_EQUAL_UINT32(in.saveSeq, out.saveSeq);
+}
+
+void test_storage_codec_rejects_corruption_and_bad_headers(void) {
+    MeterPersistData in{123ULL, 456ULL, 1U};
+    uint8_t buf[MeterStorageCodec::RECORD_SIZE];
+    MeterStorageCodec::encode(in, buf);
+    MeterPersistData out{};
+
+    // Wrong length or null
+    TEST_ASSERT_FALSE(MeterStorageCodec::decode(nullptr, sizeof(buf), out));
+    TEST_ASSERT_FALSE(MeterStorageCodec::decode(buf, sizeof(buf) - 1U, out));
+
+    // Bit flip in payload
+    uint8_t badPayload[MeterStorageCodec::RECORD_SIZE];
+    std::memcpy(badPayload, buf, sizeof(buf));
+    badPayload[10] ^= 0x01U;
+    TEST_ASSERT_FALSE(MeterStorageCodec::decode(badPayload, sizeof(badPayload), out));
+
+    // Bit flip in CRC
+    uint8_t badCrc[MeterStorageCodec::RECORD_SIZE];
+    std::memcpy(badCrc, buf, sizeof(buf));
+    badCrc[31] ^= 0x80U;
+    TEST_ASSERT_FALSE(MeterStorageCodec::decode(badCrc, sizeof(badCrc), out));
+
+    // Unsupported version with recomputed CRC
+    uint8_t badVer[MeterStorageCodec::RECORD_SIZE];
+    std::memcpy(badVer, buf, sizeof(buf));
+    badVer[4] = 2U;
+    const uint32_t c = MeterStorageCodec::crc32(badVer, 28U);
+    badVer[28] = static_cast<uint8_t>(c & 0xFFU);
+    badVer[29] = static_cast<uint8_t>((c >> 8) & 0xFFU);
+    badVer[30] = static_cast<uint8_t>((c >> 16) & 0xFFU);
+    badVer[31] = static_cast<uint8_t>((c >> 24) & 0xFFU);
+    TEST_ASSERT_FALSE(MeterStorageCodec::decode(badVer, sizeof(badVer), out));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_uptime_initial_and_accumulation);
@@ -164,5 +219,7 @@ int main(void) {
     RUN_TEST(test_pulse_meter_dial_sync_and_same_ms_guard);
     RUN_TEST(test_door_debouncer_filters_glitches_and_reports_open_close);
     RUN_TEST(test_status_led_pulse_flash_and_offline_blink);
+    RUN_TEST(test_storage_codec_roundtrip_and_wire_layout);
+    RUN_TEST(test_storage_codec_rejects_corruption_and_bad_headers);
     return UNITY_END();
 }
