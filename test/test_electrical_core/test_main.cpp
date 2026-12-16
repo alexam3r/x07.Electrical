@@ -6,13 +6,22 @@
 #include "DoorDebouncer.h"
 #include "StatusLedController.h"
 #include "MeterStorageCodec.h"
+#include "CommandRouter.h"
+#include "StatusFormatter.h"
 
+using electrical::CommandAction;
+using electrical::CommandResult;
+using electrical::CommandRouter;
+using electrical::DeviceStatus;
 using electrical::DoorDebouncer;
 using electrical::MeterPersistData;
 using electrical::MeterStorageCodec;
 using electrical::PulseMeter;
 using electrical::StatusLedController;
 using electrical::UptimeCounter;
+using electrical::formatMilliKwh;
+using electrical::formatStatusJson;
+using electrical::formatUint64;
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -208,6 +217,94 @@ void test_storage_codec_rejects_corruption_and_bad_headers(void) {
     TEST_ASSERT_FALSE(MeterStorageCodec::decode(badVer, sizeof(badVer), out));
 }
 
+void test_command_router_length_safe_and_empty_echo(void) {
+    CommandRouter r("home/hall/electric");
+    // Review Focus #1: non-NUL-terminated buffer with trailing garbage
+    const uint8_t raw[] = {'3', '3', '7', '3', '7', '.', '9', '9', '9', '9'};
+    CommandResult res = r.route("home/hall/electric/flat7/energy/set", raw, 7U);
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::SetFlat7Energy),
+                      static_cast<int>(res.action));
+    TEST_ASSERT_EQUAL_UINT64(33737900ULL, res.milliKwh);
+
+    // 4th fractional digit rounds up: "1.2346" -> 1235
+    const uint8_t rnd[] = "1.2346";
+    res = r.route("home/hall/electric/flat8/energy/set", rnd, 6U);
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::SetFlat8Energy),
+                      static_cast<int>(res.action));
+    TEST_ASSERT_EQUAL_UINT64(1235ULL, res.milliKwh);
+
+    // Max allowed: 999999999.999
+    const uint8_t maxv[] = "999999999.999";
+    res = r.route("home/hall/electric/flat7/energy/set", maxv, 13U);
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::SetFlat7Energy),
+                      static_cast<int>(res.action));
+    TEST_ASSERT_EQUAL_UINT64(999999999999ULL, res.milliKwh);
+
+    // Review Focus #2: empty retained-clear echoes return None
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::None),
+                      static_cast<int>(r.route("home/hall/electric/flat7/energy/set", nullptr, 0U).action));
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::None),
+                      static_cast<int>(r.route("home/hall/electric/flat8/energy/set", nullptr, 0U).action));
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::None),
+                      static_cast<int>(r.route("home/hall/electric/sys/restart/set", nullptr, 0U).action));
+
+    // Non-empty restart triggers Restart
+    const uint8_t one[] = "1";
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::Restart),
+                      static_cast<int>(r.route("home/hall/electric/sys/restart/set", one, 1U).action));
+}
+
+void test_command_router_rejects_malformed_energy_payloads(void) {
+    CommandRouter r("home/hall/electric");
+    // Review Focus #3
+    const char* bad[] = {"-1", "1000000000", "999999999.9996", "12.", ".5", "12.3.4", "12a", " 12.3"};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        CommandResult res = r.route("home/hall/electric/flat7/energy/set",
+                                    reinterpret_cast<const uint8_t*>(bad[i]),
+                                    std::strlen(bad[i]));
+        TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::Invalid),
+                          static_cast<int>(res.action));
+    }
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::Invalid),
+                      static_cast<int>(r.route("home/hall/electric/flat7/energy/set", nullptr, 3U).action));
+
+    // Unknown topic / wrong base topic
+    const uint8_t ok[] = "10";
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::None),
+                      static_cast<int>(r.route("other/base/flat7/energy/set", ok, 2U).action));
+    TEST_ASSERT_EQUAL(static_cast<int>(CommandAction::None),
+                      static_cast<int>(r.route("home/hall/electric/unknown", ok, 2U).action));
+}
+
+void test_status_formatter_64bit_milli_kwh_and_json_truncation(void) {
+    char buf[32];
+    // Review Focus #5: 64-bit without %llu
+    TEST_ASSERT_TRUE(formatUint64(0ULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("0", buf);
+    TEST_ASSERT_TRUE(formatUint64(18446744073709551615ULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("18446744073709551615", buf);
+    TEST_ASSERT_FALSE(formatUint64(18446744073709551615ULL, buf, 20U));
+
+    TEST_ASSERT_TRUE(formatMilliKwh(0ULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("0.000", buf);
+    TEST_ASSERT_TRUE(formatMilliKwh(5ULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("0.005", buf);
+    TEST_ASSERT_TRUE(formatMilliKwh(33737900ULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("33737.900", buf);
+
+    DeviceStatus st{107961280ULL, 33737900ULL, 1607U, 0ULL, 0ULL, 0U,
+                    false, 5000000000ULL, 41232U, -58, "10.10.10.42"};
+    char json[384];
+    TEST_ASSERT_TRUE(formatStatusJson(st, json, sizeof(json)));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"flat7_ticks\":107961280,\"flat7_energy\":33737.900,\"flat7_power\":1607,"
+        "\"flat8_ticks\":0,\"flat8_energy\":0.000,\"flat8_power\":0,"
+        "\"door\":\"CLOSE\",\"uptime\":5000000000,\"heap\":41232,\"rssi\":-58,\"ip\":\"10.10.10.42\"}",
+        json);
+    // 1 byte too small -> false
+    TEST_ASSERT_FALSE(formatStatusJson(st, json, std::strlen(json)));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_uptime_initial_and_accumulation);
@@ -221,5 +318,8 @@ int main(void) {
     RUN_TEST(test_status_led_pulse_flash_and_offline_blink);
     RUN_TEST(test_storage_codec_roundtrip_and_wire_layout);
     RUN_TEST(test_storage_codec_rejects_corruption_and_bad_headers);
+    RUN_TEST(test_command_router_length_safe_and_empty_echo);
+    RUN_TEST(test_command_router_rejects_malformed_energy_payloads);
+    RUN_TEST(test_status_formatter_64bit_milli_kwh_and_json_truncation);
     return UNITY_END();
 }
