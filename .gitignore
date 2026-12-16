@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+.superpowers/
+include/Secrets.h
+*.pyc
+__pycache__/
